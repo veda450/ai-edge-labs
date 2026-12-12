@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Case Study: The Smart Streetlight Tampering</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #64748b;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding: 2rem 0;
+            background: linear-gradient(135deg, #1e293b, #334155);
+            color: white;
+            border-radius: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(1.5rem, 5vw, 2.25rem);
+            padding: 0 1rem;
+        }
+
+        .kicker {
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-size: 0.875rem;
+            opacity: 0.9;
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            color: var(--primary);
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 0.5rem;
+            margin-top: 0;
+        }
+
+        .flow-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 0;
+        }
+
+        .flow-step {
+            width: 100%;
+            max-width: 300px;
+            padding: 1rem;
+            background: #f1f5f9;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            position: relative;
+        }
+
+        .flow-step.attacker {
+            border-color: var(--danger);
+            color: var(--danger);
+            background: #fef2f2;
+        }
+
+        .arrow {
+            font-size: 1.5rem;
+            color: var(--secondary);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+            gap: 1.5rem;
+        }
+
+        .takeaway-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .takeaway-list li {
+            position: relative;
+            padding-left: 2rem;
+            margin-bottom: 1rem;
+        }
+
+        .takeaway-list li::before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: var(--primary);
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .alert {
+            background: #fff7ed;
+            border-left: 4px solid #f97316;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        @media (min-width: 768px) {
+            body {
+                padding: 2rem;
+            }
+            
+            .flow-container {
+                flex-direction: row;
+                justify-content: space-between;
+                flex-wrap: wrap;
+            }
+
+            .flow-step {
+                width: calc(33% - 1rem);
+            }
+
+            .arrow {
+                transform: rotate(-90deg);
+                display: none; /* Hide vertical arrows on desktop if needed */
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <span class="kicker">Security Case Study 1</span>
+        <h1>Physical Tampering: The Smart Streetlight</h1>
+    </header>
+
+    <section class="card">
+        <h2>Context</h2>
+        <p>A city deploys "smart" streetlights with embedded cameras and air-quality sensors on public poles at accessible height. A researcher shows the housing opens with a standard screwdriver, exposing a factory-enabled USB debug port.</p>
+    </section>
+
+    <section class="card">
+        <h2>Challenges</h2>
+        <ul>
+            <li><strong>Physical Bypass:</strong> Physical access to hardware bypasses network-level protections entirely.</li>
+            <li><strong>Credential Extraction:</strong> Attackers can extract stored credentials or flash malicious firmware once inside.</li>
+            <li><strong>Lateral Movement:</strong> A single compromised device can become a pivot point into the broader city network.</li>
+        </ul>
+    </section>
+
+    <section class="card">
+        <h2>Architecture — Flow Diagram</h2>
+        <div class="flow-container">
+            <div class="flow-step attacker">Attacker Opens Housing<br><small>Exposed Debug Port</small></div>
+            <div class="arrow">↓</div>
+            <div class="flow-step attacker">Extract Credentials<br><small>Flash Malicious Firmware</small></div>
+            <div class="arrow">↓</div>
+            <div class="flow-step attacker">Pivot to City Network<br><small>Infrastructure Breach</small></div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Outcomes</h2>
+        <div class="alert">
+            <p>Without hardware- and policy-level countermeasures, one accessible streetlight becomes an entry point that lets an attacker pivot from a single pole to the city’s wider network infrastructure.</p>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Key Takeaways</h2>
+        <ul class="takeaway-list">
+            <li><strong>Encryption is not a Panacea:</strong> Encryption alone cannot fix a physical tampering problem — it protects data in transit, not a device an attacker can physically open.</li>
+            <li><strong>Defense in Depth:</strong> Hardware countermeasures (tamper-evident enclosures, disabling factory debug ports) and policy countermeasures (physical security audits, access logging) are both required.</li>
+            <li><strong>Risk Differentiation:</strong> Physical-access risk is fundamentally different from network-based attack risk and needs its own layer of defense.</li>
+        </ul>
+    </section>
+</div>
+
+</body>
+</html>
