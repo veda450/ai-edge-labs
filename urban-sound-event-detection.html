@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Urban Sound Event Detection</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100dvh;
+            padding: 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin-top: 0;
+            text-align: center;
+            color: var(--primary);
+        }
+
+        .status-panel {
+            text-align: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            background: #f1f5f9;
+        }
+
+        .visualizer-container {
+            width: 100%;
+            height: 120px;
+            background: #000;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        button {
+            width: 100%;
+            min-height: 44px;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 0.5rem;
+            background: var(--primary);
+            color: white;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        button.stop {
+            background: var(--danger);
+        }
+
+        .event-log {
+            margin-top: 2rem;
+        }
+
+        .event-log h2 {
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .log-container {
+            width: 100%;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 0.5rem;
+            font-family: monospace;
+            font-size: 0.875rem;
+        }
+
+        .log-entry {
+            padding: 0.25rem 0;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .tag {
+            padding: 0.1rem 0.4rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+
+        .tag-siren { background: #fee2e2; color: #b91c1c; }
+        .tag-glass { background: #dcfce7; color: #15803d; }
+
+        @media (min-width: 768px) {
+            h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Urban Sound Detection</h1>
+        
+        <div class="visualizer-container">
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div class="status-panel">
+            <div id="status-text">Microphone: <strong>Off</strong></div>
+            <div id="detection-result" style="font-size: 1.25rem; font-weight: bold; margin-top: 0.5rem;">Ready</div>
+        </div>
+
+        <div class="controls">
+            <button id="startBtn">Start Monitoring</button>
+            <button id="stopBtn" class="stop" style="display: none;">Stop Monitoring</button>
+        </div>
+
+        <div class="event-log">
+            <h2>Recent Events</h2>
+            <div id="log" class="log-container">
+                <div style="color: #64748b; font-style: italic;">No events detected yet...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const statusText = document.getElementById('status-text');
+        const detectionResult = document.getElementById('detection-result');
+        const log = document.getElementById('log');
+        const canvas = document.getElementById('canvas');
+        const canvasCtx = canvas.getContext('2d');
+
+        let audioCtx;
+        let analyser;
+        let stream;
+        let animationId;
+
+        async function initAudio() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioCtx.createMediaStreamSource(stream);
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+
+                startBtn.style.display = 'none';
+                stopBtn.style.display = 'block';
+                statusText.innerHTML = 'Microphone: <strong style="color: var(--success)">Active</strong>';
+                
+                draw();
+                simulateDetection();
+            } catch (err) {
+                alert('Microphone access denied or not supported.');
+                console.error(err);
+            }
+        }
+
+        function stopAudio() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            if (audioCtx) {
+                audioCtx.close();
+            }
+            cancelAnimationFrame(animationId);
+            startBtn.style.display = 'block';
+            stopBtn.style.display = 'none';
+            statusText.innerHTML = 'Microphone: <strong>Off</strong>';
+            detectionResult.innerText = 'Ready';
+            detectionResult.style.color = 'inherit';
+        }
+
+        function draw() {
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            
+            const renderFrame = () => {
+                animationId = requestAnimationFrame(renderFrame);
+                analyser.getByteFrequencyData(dataArray);
+
+                canvasCtx.fillStyle = '#000';
+                canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+                const barWidth = (canvas.width / bufferLength) * 2.5;
+                let x = 0;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const barHeight = dataArray[i] / 2;
+                    canvasCtx.fillStyle = `rgb(37, 99, ${barHeight + 100})`;
+                    canvasCtx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
+                    x += barWidth + 1;
+                }
+            };
+            renderFrame();
+        }
+
+        function addLogEntry(type) {
+            if (log.querySelector('div[style*="italic"]')) {
+                log.innerHTML = '';
+            }
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const tagClass = type === 'Siren' ? 'tag-siren' : 'tag-glass';
+            
+            entry.innerHTML = `<span>${time}</span> <span class="tag ${tagClass}">${type.toUpperCase()}</span>`;
+            log.prepend(entry);
+        }
+
+        // Simulating detection logic for demonstration
+        // In a real app, you would process the FFT data through a TensorFlow.js model here
+        function simulateDetection() {
+            if (!audioCtx || audioCtx.state === 'closed') return;
+
+            const random = Math.random();
+            if (random > 0.95) {
+                const event = Math.random() > 0.5 ? 'Siren' : 'Glass Break';
+                detectionResult.innerText = `Detected: ${event}!`;
+                detectionResult.style.color = event === 'Siren' ? 'var(--danger)' : 'var(--primary)';
+                addLogEntry(event);
+                
+                setTimeout(() => {
+                    if (audioCtx && audioCtx.state !== 'closed') {
+                        detectionResult.innerText = 'Monitoring...';
+                        detectionResult.style.color = 'inherit';
+                    }
+                }, 3000);
+            }
+            setTimeout(simulateDetection, 2000);
+        }
+
+        startBtn.addEventListener('click', initAudio);
+        stopBtn.addEventListener('click', stopAudio);
+    </script>
+</body>
+</html>
