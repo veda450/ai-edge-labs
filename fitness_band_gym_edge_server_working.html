@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fitness Band + Gym Edge Server</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#1d2939;font-family:Arial,sans-serif}
+header{background:linear-gradient(120deg,#172b50,#2868aa);color:#fff;padding:24px 16px;text-align:center}
+header h1{margin:0;font-size:clamp(23px,4vw,32px)}
+main{max-width:1000px;margin:22px auto;padding:0 14px 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.card{background:#fff;border-radius:13px;padding:18px;box-shadow:0 3px 14px #172b5010;margin-bottom:15px}
+small{color:#667085;font-weight:bold;letter-spacing:.4px}.value{font-size:35px;font-weight:bold;color:#245e9b;margin:9px 0}
+.unit{font-size:14px;color:#667085;font-weight:normal}
+h2{font-size:19px;color:#1d416c;margin:0 0 14px}
+.status{padding:12px;border-radius:9px;background:#e9f4ff;color:#235e98;text-align:center;font-weight:bold}
+.status.alert{background:#fff0e8;color:#b54708}
+label{display:block;font-weight:bold;margin:12px 0 6px}
+input[type=range]{width:100%;accent-color:#2868aa}
+button{border:0;border-radius:8px;padding:11px 14px;background:#2868aa;color:#fff;font-weight:bold;cursor:pointer;margin:4px}
+button.secondary{background:#667085}button.warn{background:#b54708}button:disabled{opacity:.45;cursor:not-allowed}
+.controls{display:flex;flex-wrap:wrap;gap:5px}
+.log{height:155px;overflow:auto;background:#172b43;color:#dceaff;border-radius:9px;padding:12px;font:13px monospace}
+.log div{margin:0 0 7px}.flow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
+.node{background:#eef5fc;border:1px solid #c9dbee;border-radius:9px;padding:12px;text-align:center;min-width:125px;font-weight:bold;color:#24598b}
+.arrow{font-size:22px;color:#2868aa}.muted{font-size:13px;color:#667085}
+footer{text-align:center;color:#667085;font-size:12px;padding:12px}
+</style>
+</head>
+<body>
+<header><h1>⌚ Fitness Band + Gym Edge Server</h1></header>
+<main>
+  <div class="grid">
+    <section class="card"><small>HEART RATE</small><div class="value"><span id="heart">82</span> <span class="unit">BPM</span></div><div id="heartStatus" class="status">NORMAL</div></section>
+    <section class="card"><small>STEP COUNT</small><div class="value" id="steps">2,450</div><div class="muted">Today's steps</div></section>
+    <section class="card"><small>BODY TEMPERATURE</small><div class="value"><span id="temperature">36.7</span> <span class="unit">°C</span></div><div class="muted">Simulated sensor reading</div></section>
+    <section class="card"><small>CALORIES BURNED</small><div class="value"><span id="calories">125</span> <span class="unit">kcal</span></div><div class="muted">Estimated calories</div></section>
+  </div>
+
+  <section class="card">
+    <h2>Edge Server Decision</h2>
+    <div id="serverStatus" class="status">● SERVER ONLINE</div>
+    <p id="advice">Readings are within the demo monitoring range.</p>
+  </section>
+
+  <section class="card">
+    <h2>Fitness Band Controls</h2>
+    <label for="heartRange">Heart rate: <span id="heartLabel">82</span> BPM</label>
+    <input id="heartRange" type="range" min="40" max="190" value="82">
+    <label for="stepsRange">Step count: <span id="stepsLabel">2450</span></label>
+    <input id="stepsRange" type="range" min="0" max="20000" step="100" value="2450">
+    <label for="tempRange">Temperature: <span id="tempLabel">36.7</span> °C</label>
+    <input id="tempRange" type="range" min="35" max="40" step="0.1" value="36.7">
+    <div class="controls" style="margin-top:14px">
+      <button id="start">Start Live Simulation</button>
+      <button id="pause" class="secondary">Pause</button>
+      <button id="normal" class="secondary">Normal Test</button>
+      <button id="high" class="warn">High Heart Rate Test</button>
+    </div>
+    <p class="muted">Use the sliders or test buttons to change sensor values. Live simulation updates every 2 seconds.</p>
+  </section>
+
+  <section class="card">
+    <h2>Data Flow</h2>
+    <div class="flow">
+      <div class="node">⌚ Fitness Band</div><span class="arrow">→</span>
+      <div class="node">Bluetooth / Wi-Fi</div><span class="arrow">→</span>
+      <div class="node">Gym Edge Server</div><span class="arrow">→</span>
+      <div class="node">Local Analysis</div><span class="arrow">→</span>
+      <div class="node">User Feedback</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Live Server Activity</h2>
+    <div id="activity" class="log" aria-live="polite"></div>
+  </section>
+</main>
+<footer>Fitness Band + Gym Edge Server</footer>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let data = { heart:82, steps:2450, temperature:36.7, calories:125 };
+  let live = false;
+  let intervalId = null;
+  let previousAlert = null;
+
+  function log(message) {
+    const entry = document.createElement('div');
+    entry.textContent = new Date().toLocaleTimeString() + ' | ' + message;
+    $('activity').prepend(entry);
+    while ($('activity').children.length > 30) $('activity').lastElementChild.remove();
+  }
+
+  function updateDashboard() {
+    $('heart').textContent = data.heart;
+    $('steps').textContent = data.steps.toLocaleString();
+    $('temperature').textContent = data.temperature.toFixed(1);
+    $('calories').textContent = data.calories;
+    $('heartRange').value = data.heart;
+    $('stepsRange').value = data.steps;
+    $('tempRange').value = data.temperature;
+    $('heartLabel').textContent = data.heart;
+    $('stepsLabel').textContent = data.steps;
+    $('tempLabel').textContent = data.temperature.toFixed(1);
+
+    let level = 'NORMAL';
+    let alert = false;
+    let advice = 'Readings are within the demo monitoring range.';
+    if (data.heart >= 140) {
+      level = 'HIGH HEART RATE'; alert = true;
+      advice = 'High reading detected. Stop or reduce exercise and assess how you feel.';
+    } else if (data.heart >= 110) {
+      level = 'ELEVATED HEART RATE'; alert = true;
+      advice = 'Heart rate is elevated. Monitor your condition and adjust exercise intensity.';
+    } else if (data.heart < 50) {
+      level = 'LOW HEART RATE'; alert = true;
+      advice = 'Low reading detected. Check sensor fit and assess how you feel.';
+    }
+    $('heartStatus').textContent = level;
+    $('heartStatus').className = 'status' + (alert ? ' alert' : '');
+    $('serverStatus').textContent = alert ? '⚠ EDGE SERVER ALERT' : '● SERVER ONLINE';
+    $('serverStatus').className = 'status' + (alert ? ' alert' : '');
+    $('advice').textContent = advice;
+
+    if (previousAlert !== alert || alert) {
+      if (alert) log('ALERT: ' + level + ' (' + data.heart + ' BPM)');
+      else if (previousAlert !== null) log('Status returned to normal.');
+    }
+    previousAlert = alert;
+  }
+
+  function sensorTick() {
+    if (!live) return;
+    // Simulated fitness-band data stream for browser demonstration.
+    if (data.heart < 140) data.heart = Math.min(155, data.heart + Math.floor(Math.random() * 7) - 2);
+    else data.heart = Math.max(135, data.heart - Math.floor(Math.random() * 5));
+    data.steps += Math.floor(Math.random() * 12) + 3;
+    data.calories += Math.random() < 0.6 ? 1 : 0;
+    updateDashboard();
+    log('Sensor packet received: HR ' + data.heart + ' BPM; steps ' + data.steps + '.');
+  }
+
+  function startLive() {
+    if (live) return;
+    live = true;
+    intervalId = setInterval(sensorTick, 2000);
+    $('start').disabled = true;
+    $('pause').disabled = false;
+    log('Live sensor simulation started.');
+  }
+
+  function pauseLive() {
+    live = false;
+    if (intervalId !== null) clearInterval(intervalId);
+    intervalId = null;
+    $('start').disabled = false;
+    $('pause').disabled = true;
+    log('Live sensor simulation paused.');
+  }
+
+  $('heartRange').addEventListener('input', e => {
+    data.heart = Number(e.target.value);
+    updateDashboard();
+    log('Heart-rate value manually set to ' + data.heart + ' BPM.');
+  });
+  $('stepsRange').addEventListener('input', e => {
+    data.steps = Number(e.target.value);
+    updateDashboard();
+  });
+  $('tempRange').addEventListener('input', e => {
+    data.temperature = Number(e.target.value);
+    updateDashboard();
+  });
+  $('start').addEventListener('click', startLive);
+  $('pause').addEventListener('click', pauseLive);
+  $('normal').addEventListener('click', () => {
+    data.heart = 82; data.temperature = 36.7;
+    updateDashboard(); log('Normal test values loaded.');
+  });
+  $('high').addEventListener('click', () => {
+    data.heart = 155;
+    updateDashboard(); log('High heart-rate test triggered.');
+  });
+
+  $('pause').disabled = true;
+  updateDashboard();
+  log('Gym edge server dashboard initialized.');
+  startLive();
+})();
+</script>
+</body>
+</html>
